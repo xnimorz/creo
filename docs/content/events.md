@@ -71,6 +71,32 @@ Event handlers live under a single `on` key. Event names are the camelCase form 
 | `load` / `error` | Resource loaded or failed | `LoadEventData` / `ErrorEventData` |
 | `play` / `pause` / `ended` / `timeUpdate` / `volumeChange` / `loadedMetadata` / `loadedData` / `canPlay` / `canPlayThrough` / `durationChange` / `rateChange` / `seeking` / `seeked` / `stalled` / `waiting` | Media playback (on `<audio>` / `<video>`) | `MediaEventData` |
 
+### Capture phase
+
+Every event key also has a `Capture` form — `keyDownCapture`, `inputCapture`,
+`pasteCapture`, `pointerDownCapture`… — with the same event data. Handlers are
+delegated from the app's root, so a plain handler runs as the event bubbles out,
+after any listener on the elements in between. A capture handler runs on the way
+in: outermost element first, before the target and before those listeners. Its
+`stopPropagation()` keeps the event from them, and from every bubbling handler.
+
+That is how a field inside a component that listens on its own root (a rich-text
+editor, a canvas) keeps its keys for itself:
+
+```ts
+input({
+  on: {
+    // Runs before the editor around it sees the key
+    keyDownCapture: (e) => e.stopPropagation(),
+    input: (e) => draft.set(e.value),
+  },
+});
+```
+
+Note that `stopPropagation()` in a capture handler also stops the bubbling
+handlers of the same event — the field's own `keyDown` included; handle the key
+in the capture handler then.
+
 ## Event data types
 
 All event data types extend `BaseEventData`:

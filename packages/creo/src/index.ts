@@ -184,6 +184,7 @@ export type {
   MediaEvents,
   DisclosureEvents,
   HtmlAttrs,
+  WithCapture,
 } from "@/public/primitives/primitives";
 
 // ---------------------------------------------------------------------------

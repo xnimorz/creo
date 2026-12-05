@@ -3508,3 +3508,148 @@ describe("A press whose pointerdown was cancelled", () => {
     expect(fire("mousedown").defaultPrevented).toBe(false);
   });
 });
+
+// ---------------------------------------------------------------------------
+// Capture-phase handlers
+// ---------------------------------------------------------------------------
+
+describe("Capture handlers", () => {
+  function mount(app: () => void) {
+    const c = document.createElement("div");
+    const eng = new Engine(new HtmlRender(c), () => {});
+    orchestrator.setCurrentEngine(eng);
+    eng.createRoot(app, {});
+    eng.render();
+    return { c, eng };
+  }
+  const key = (el: Element, k = "a") => el.dispatchEvent(new (win as Wildcard).KeyboardEvent("keydown", { bubbles: true, key: k }));
+
+  it("run outermost first, before listeners in between and before bubbling handlers", () => {
+    const order: string[] = [];
+    const { c } = mount(() =>
+      div({ class: "outer", on: { keyDownCapture: () => order.push("outer capture"), keyDown: () => order.push("outer bubble") } }, () => {
+        div({ class: "editor" }, () => {
+          input({ class: "field", on: { keyDownCapture: () => order.push("field capture"), keyDown: () => order.push("field bubble") } });
+        });
+      }),
+    );
+    c.querySelector(".editor")!.addEventListener("keydown", () => order.push("editor listener"));
+    key(c.querySelector(".field")!);
+    expect(order).toEqual(["outer capture", "field capture", "editor listener", "field bubble", "outer bubble"]);
+  });
+
+  it("keep the event from the elements in between when they stop it", () => {
+    const order: string[] = [];
+    const { c } = mount(() =>
+      div({ class: "editor" }, () => {
+        input({ class: "field", on: { keyDownCapture: (e) => { order.push("field"); e.stopPropagation(); } } });
+      }),
+    );
+    c.querySelector(".editor")!.addEventListener("keydown", () => order.push("editor listener"));
+    key(c.querySelector(".field")!);
+    expect(order).toEqual(["field"]);
+  });
+
+  it("get the same event data, with currentTarget the element they are on", () => {
+    let got: any = null;
+    const { c } = mount(() =>
+      div({ class: "outer", on: { pointerDownCapture: (e) => (got = e) } }, () => span({ class: "in" }, "x")),
+    );
+    const inner = c.querySelector(".in")!;
+    inner.dispatchEvent(new (win as Wildcard).PointerEvent("pointerdown", { bubbles: true, clientX: 5, pointerId: 3 }));
+    expect(got.x).toBe(5);
+    expect(got.pointerId).toBe(3);
+    expect(got.currentTarget).toBe(c.querySelector(".outer"));
+    expect(got.target).toBe(inner);
+  });
+
+  it("are unbound with their element, and swap without double-binding", () => {
+    let on: Reactive<boolean>;
+    let calls = 0;
+    const A = () => calls++;
+    const B = () => (calls += 10);
+    let which: Reactive<"a" | "b">;
+    const App = view(({ use }) => {
+      on = use(true);
+      which = use<"a" | "b">("a");
+      return {
+        render() {
+          div({ class: "host" }, () => {
+            span(_, "label");
+            if (on.get()) input({ class: "field", on: { keyDownCapture: which.get() === "a" ? A : B } });
+          });
+        },
+      };
+    });
+    const { c, eng } = mount(() => App());
+    key(c.querySelector(".field")!);
+    which!.set("b");
+    eng.render();
+    key(c.querySelector(".field")!);
+    expect(calls).toBe(11);
+    on!.set(false);
+    eng.render();
+    on!.set(true);
+    eng.render();
+    key(c.querySelector(".field")!);
+    expect(calls).toBe(21);
+  });
+
+  it("are let go with their element: the container stops listening", () => {
+    let shown: Reactive<boolean>;
+    const App = view(({ use }) => {
+      shown = use(true);
+      return {
+        render() {
+          div({ class: "page" }, () => {
+            span({ class: "plain" }, "x");
+            if (shown.get()) div({ class: "held", on: { pointerDownCapture: (e) => e.preventDefault(), keyDown: () => {} } });
+          });
+        },
+      };
+    });
+    const { c, eng } = mount(() => App());
+    shown!.set(false);
+    eng.render();
+    // A native listener cancels a press: with no Creo pointerdown handler left,
+    // nothing cancels its mousedown
+    const plain = c.querySelector(".plain")!;
+    plain.addEventListener("pointerdown", (e) => e.preventDefault());
+    plain.dispatchEvent(new (win as Wildcard).PointerEvent("pointerdown", { bubbles: true, cancelable: true }));
+    const down = new (win as Wildcard).MouseEvent("mousedown", { bubbles: true, cancelable: true });
+    plain.dispatchEvent(down);
+    expect(down.defaultPrevented).toBe(false);
+  });
+
+  it("cancel a press's mousedown in WebKit too, with a plain handler added later", () => {
+    let late: Reactive<boolean>;
+    const App = view(({ use }) => {
+      late = use(false);
+      return {
+        render() {
+          div({ class: "list", on: { pointerDownCapture: () => {} } }, () => {
+            span(_, "label");
+            if (late.get()) div({ class: "item", on: { pointerDown: (e) => e.preventDefault() } });
+            div({ class: "held", on: { pointerDownCapture: (e) => e.preventDefault() } });
+          });
+        },
+      };
+    });
+    const { c, eng } = mount(() => App());
+    const press = (el: Element) => {
+      el.dispatchEvent(new (win as Wildcard).PointerEvent("pointerdown", { bubbles: true, cancelable: true }));
+      const down = new (win as Wildcard).MouseEvent("mousedown", { bubbles: true, cancelable: true });
+      el.dispatchEvent(down);
+      el.dispatchEvent(new (win as Wildcard).MouseEvent("click", { bubbles: true, cancelable: true }));
+      return down.defaultPrevented;
+    };
+    expect(press(c.querySelector(".held")!)).toBe(true);
+    late!.set(true);
+    eng.render();
+    expect(press(c.querySelector(".item")!)).toBe(true);
+    late!.set(false);
+    eng.render();
+    expect(press(c.querySelector(".held")!)).toBe(true);
+    expect(press(c.querySelector(".list")!)).toBe(false);
+  });
+});

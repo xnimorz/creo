@@ -22,6 +22,8 @@ type PrimitiveDomRef = {
 // ---------------------------------------------------------------------------
 
 const $EV = Symbol.for("creo.ev");
+// An element's capture-phase handlers (`keyDownCapture`), by DOM event
+const $EVC = Symbol.for("creo.evc");
 // Set by stopPropagation() so the walk stops without reading `cancelBubble`
 const $STOPPED = Symbol("creo.stopped");
 
@@ -31,7 +33,9 @@ const containerState = new WeakMap<
   HTMLElement,
   {
     counts: Map<string, number>;
+    captureCounts: Map<string, number>;
     handler: (e: Event) => void;
+    captureHandler: (e: Event) => void;
   }
 >();
 
@@ -40,13 +44,21 @@ const containerState = new WeakMap<
 // with them the focus moving. WebKit (Safari, every browser on iOS) fires the
 // press's mousedown all the same, and its default moves the focus — so a list
 // under a field, pressed with `pointerDown: preventDefault`, blurred the field.
-// While any pointerdown is delegated, that mousedown is cancelled too. Each
-// press starts afresh in the capture phase; whether it was cancelled is read
-// after the delegated handlers, which were added to the container first.
-const pressGuards = new WeakMap<HTMLElement, () => void>();
+// While any pointerdown is delegated (bubbling or capture), that mousedown is
+// cancelled too. Each press starts afresh in the capture phase; whether it was
+// cancelled is read after the delegated handlers — re-added after each one.
+const pressGuards = new WeakMap<
+  HTMLElement,
+  { read: (e: Event) => void; off: () => void }
+>();
 
 function guardPresses(container: HTMLElement): void {
-  if (pressGuards.has(container)) return;
+  const had = pressGuards.get(container);
+  if (had) {
+    container.removeEventListener("pointerdown", had.read);
+    container.addEventListener("pointerdown", had.read);
+    return;
+  }
   let held = false;
   const start = () => (held = false);
   const read = (e: Event) => (held = e.defaultPrevented);
@@ -60,25 +72,44 @@ function guardPresses(container: HTMLElement): void {
   container.addEventListener("mousedown", down, true);
   container.addEventListener("pointercancel", start, true);
   container.addEventListener("click", start, true);
-  pressGuards.set(container, () => {
-    container.removeEventListener("pointerdown", start, true);
-    container.removeEventListener("pointerdown", read);
-    container.removeEventListener("mousedown", down, true);
-    container.removeEventListener("pointercancel", start, true);
-    container.removeEventListener("click", start, true);
+  pressGuards.set(container, {
+    read,
+    off: () => {
+      container.removeEventListener("pointerdown", start, true);
+      container.removeEventListener("pointerdown", read);
+      container.removeEventListener("mousedown", down, true);
+      container.removeEventListener("pointercancel", start, true);
+      container.removeEventListener("click", start, true);
+    },
   });
 }
 
+/** Once no pointerdown handler of either phase is delegated. */
 function unguardPresses(container: HTMLElement): void {
-  pressGuards.get(container)?.();
+  const { counts, captureCounts } = getState(container);
+  if (counts.has("pointerdown") || captureCounts.has("pointerdown")) return;
+  pressGuards.get(container)?.off();
   pressGuards.delete(container);
 }
+
+// `keyDownCapture` → keydown in the capture phase
+const CAPTURE_SUFFIX = "Capture";
+
+function eventSlot(name: string): { dom: string; capture: boolean } {
+  if (name.length > CAPTURE_SUFFIX.length && name.endsWith(CAPTURE_SUFFIX)) {
+    return { dom: name.slice(0, -CAPTURE_SUFFIX.length).toLowerCase(), capture: true };
+  }
+  return { dom: name.toLowerCase(), capture: false };
+}
+
+const storeOf = (capture: boolean) => (capture ? $EVC : $EV);
 
 function getState(container: HTMLElement) {
   let state = containerState.get(container);
   if (!state) {
     state = {
       counts: new Map(),
+      captureCounts: new Map(),
       handler(e: Event) {
         const domEvent = e.type;
         const noWalk = NO_WALK_EVENTS.has(domEvent);
@@ -97,6 +128,23 @@ function getState(container: HTMLElement) {
           }
           if (noWalk) return;
           dom = dom.parentElement as typeof dom;
+        }
+      },
+      // Capture: the handlers from the outermost element down to the target
+      captureHandler(e: Event) {
+        const domEvent = e.type;
+        const path: (HTMLElement & { [$EVC]?: Record<string, Function> })[] = [];
+        let dom = e.target as (typeof path)[number] | null;
+        while (dom && dom !== container) {
+          if (dom[$EVC]?.[domEvent]) path.push(dom);
+          if (NO_WALK_EVENTS.has(domEvent)) break;
+          dom = dom.parentElement as typeof dom;
+        }
+        for (let i = path.length - 1; i >= 0; i--) {
+          const el = path[i]!;
+          const data = mapEventData(domEvent, e, el);
+          el[$EVC]![domEvent]!(data);
+          if (data[$STOPPED]) return;
         }
       },
     };
@@ -139,41 +187,54 @@ const NO_WALK_EVENTS = new Set(["pointerenter", "pointerleave"]);
 
 const PASSIVE_EVENTS = new Set(["scroll"]);
 
-function listenerOptions(domEvent: string): boolean | AddEventListenerOptions {
-  const capture = CAPTURE_EVENTS.has(domEvent);
+function listenerOptions(
+  domEvent: string,
+  captureHandler = false,
+): boolean | AddEventListenerOptions {
+  const capture = captureHandler || CAPTURE_EVENTS.has(domEvent);
   if (PASSIVE_EVENTS.has(domEvent)) {
     return { capture, passive: true };
   }
   return capture;
 }
 
-function ensureDelegated(container: HTMLElement, domEvent: string): void {
+function ensureDelegated(
+  container: HTMLElement,
+  domEvent: string,
+  capture = false,
+): void {
   const state = getState(container);
-  const count = state.counts.get(domEvent) ?? 0;
+  const counts = capture ? state.captureCounts : state.counts;
+  const count = counts.get(domEvent) ?? 0;
   if (count === 0) {
     container.addEventListener(
       domEvent,
-      state.handler,
-      listenerOptions(domEvent),
+      capture ? state.captureHandler : state.handler,
+      listenerOptions(domEvent, capture),
     );
     if (domEvent === "pointerdown") guardPresses(container);
   }
-  state.counts.set(domEvent, count + 1);
+  counts.set(domEvent, count + 1);
 }
 
-function removeDelegated(container: HTMLElement, domEvent: string): void {
+function removeDelegated(
+  container: HTMLElement,
+  domEvent: string,
+  capture = false,
+): void {
   const state = getState(container);
-  const count = state.counts.get(domEvent) ?? 0;
+  const counts = capture ? state.captureCounts : state.counts;
+  const count = counts.get(domEvent) ?? 0;
   if (count <= 1) {
-    state.counts.delete(domEvent);
+    counts.delete(domEvent);
     container.removeEventListener(
       domEvent,
-      state.handler,
-      listenerOptions(domEvent),
+      capture ? state.captureHandler : state.handler,
+      listenerOptions(domEvent, capture),
     );
     if (domEvent === "pointerdown") unguardPresses(container);
   } else {
-    state.counts.set(domEvent, count - 1);
+    counts.set(domEvent, count - 1);
   }
 }
 
@@ -680,12 +741,12 @@ export class HtmlRender implements IRender<HTMLElement | Text> {
         const value = next[ev];
         if (value == null) continue;
         if (prev && prev[ev] === value) continue;
-        const domEvent = ev.toLowerCase();
-        const evObj = (element as any)[$EV] as
+        const { dom, capture } = eventSlot(ev);
+        const evObj = (element as any)[storeOf(capture)] as
           | Record<string, Function>
           | undefined;
-        if (evObj && domEvent in evObj) {
-          evObj[domEvent] = value;
+        if (evObj && dom in evObj) {
+          evObj[dom] = value;
         } else {
           this.bindEvent(element, ev, value);
         }
@@ -698,20 +759,23 @@ export class HtmlRender implements IRender<HTMLElement | Text> {
     eventName: string,
     handler: Function,
   ): void {
-    const domEvent = eventName.toLowerCase();
+    const { dom, capture } = eventSlot(eventName);
+    const store = storeOf(capture);
     const evObj: Record<string, Function> =
-      (element as any)[$EV] ?? ((element as any)[$EV] = {});
-    evObj[domEvent] = handler;
-    ensureDelegated(this.container, domEvent);
+      (element as any)[store] ?? ((element as any)[store] = {});
+    evObj[dom] = handler;
+    ensureDelegated(this.container, dom, capture);
   }
 
   private unbindEvent(element: Element, eventName: string): void {
-    const domEvent = eventName.toLowerCase();
-    const evObj = (element as any)[$EV] as Record<string, Function> | undefined;
+    const { dom, capture } = eventSlot(eventName);
+    const evObj = (element as any)[storeOf(capture)] as
+      | Record<string, Function>
+      | undefined;
     if (evObj) {
-      delete evObj[domEvent];
+      delete evObj[dom];
     }
-    removeDelegated(this.container, domEvent);
+    removeDelegated(this.container, dom, capture);
   }
 
   private setAttribute(element: Element, key: string, value: unknown) {
@@ -783,14 +847,16 @@ export class HtmlRender implements IRender<HTMLElement | Text> {
       (ref.element as Element).textContent = "";
       return;
     }
-    const evObj = (ref.element as any)[$EV] as
-      | Record<string, Function>
-      | undefined;
-    if (evObj) {
+    for (const capture of [false, true]) {
+      const store = storeOf(capture);
+      const evObj = (ref.element as any)[store] as
+        | Record<string, Function>
+        | undefined;
+      if (!evObj) continue;
       for (const domEvent in evObj) {
-        removeDelegated(this.container, domEvent);
+        removeDelegated(this.container, domEvent, capture);
       }
-      delete (ref.element as any)[$EV];
+      delete (ref.element as any)[store];
     }
     // Before removal so the callback can still read layout
     const prevProps = ref.prevProps as Maybe<{ ref?: Ref<Element> }>;
