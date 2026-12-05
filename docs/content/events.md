@@ -45,6 +45,7 @@ Event handlers live under a single `on` key. Event names are the camelCase form 
 | `click` | Click / tap | `PointerEventData` |
 | `dblclick` | Double click | `PointerEventData` |
 | `pointerDown` | Pointer button pressed | `PointerEventData` |
+| `mouseDown` | Mouse button pressed — also sent after a tap | `PointerEventData` |
 | `pointerUp` | Pointer button released | `PointerEventData` |
 | `pointerMove` | Pointer moved | `PointerEventData` |
 | `pointerCancel` | Pointer interaction cancelled | `PointerEventData` |
@@ -144,6 +145,7 @@ type ContainerEvents = {
   click: (e: PointerEventData) => void;
   dblclick: (e: PointerEventData) => void;
   pointerDown: (e: PointerEventData) => void;
+  mouseDown: (e: PointerEventData) => void;
   pointerUp: (e: PointerEventData) => void;
   pointerMove: (e: PointerEventData) => void;
   pointerCancel: (e: PointerEventData) => void;
@@ -316,6 +318,21 @@ const NoContextMenu = view((ctx) => ({
     );
   },
 }));
+```
+
+### Keeping the focus on a press
+
+A list under a text field — suggestions, a command menu — must not take the
+focus when an item is pressed, or the field blurs and the list may close before
+the click. Cancel the press's `pointerDown` **and** its `mouseDown`: Chromium
+skips the mouse event once the pointer event is cancelled, but WebKit (Safari,
+every browser on iOS) still sends it, and its default moves the focus.
+
+```ts
+const hold = (e: PointerEventData) => e.preventDefault();
+const keepFocus = { pointerDown: hold, mouseDown: hold };
+
+div({ class: "item", on: { ...keepFocus, click: () => pick(item) } }, item.label);
 ```
 
 ## Stable `on` objects (optional optimization)
