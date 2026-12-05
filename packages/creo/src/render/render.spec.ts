@@ -3462,3 +3462,49 @@ describe("Focus events", () => {
     expect(got).toEqual(["blur→b", "focus←a", "blur→null"]);
   });
 });
+
+// ---------------------------------------------------------------------------
+// A cancelled pointerdown keeps the focus in WebKit too
+// ---------------------------------------------------------------------------
+
+describe("A press whose pointerdown was cancelled", () => {
+  function mount(cancel: boolean) {
+    const c = document.createElement("div");
+    const eng = new Engine(new HtmlRender(c), () => {});
+    orchestrator.setCurrentEngine(eng);
+    eng.createRoot(() => div({ class: "item", on: { pointerDown: (e) => cancel && e.preventDefault() } }), {});
+    eng.render();
+    const item = c.querySelector(".item")!;
+    const fire = (type: string, Kind = type.startsWith("pointer") ? "PointerEvent" : "MouseEvent") => {
+      const e = new (win as Wildcard)[Kind](type, { bubbles: true, cancelable: true });
+      item.dispatchEvent(e);
+      return e as Event;
+    };
+    return { fire, eng };
+  }
+
+  it("has its mousedown cancelled too (WebKit fires it), not its click", () => {
+    const { fire } = mount(true);
+    expect(fire("pointerdown").defaultPrevented).toBe(true);
+    fire("pointerup");
+    expect(fire("mousedown").defaultPrevented).toBe(true);
+    expect(fire("click").defaultPrevented).toBe(false);
+  });
+
+  it("is that press alone: one left alone, or the next mousedown, keeps its default", () => {
+    const { fire } = mount(true);
+    fire("pointerdown");
+    fire("click");
+    expect(fire("mousedown").defaultPrevented).toBe(false);
+    const free = mount(false);
+    free.fire("pointerdown");
+    expect(free.fire("mousedown").defaultPrevented).toBe(false);
+  });
+
+  it("holds nothing once it became a scroll", () => {
+    const { fire } = mount(true);
+    fire("pointerdown");
+    fire("pointercancel");
+    expect(fire("mousedown").defaultPrevented).toBe(false);
+  });
+});
