@@ -203,6 +203,7 @@ function pointerPayload(
     ctrlKey: !!pe.ctrlKey,
     metaKey: !!pe.metaKey,
     shiftKey: !!pe.shiftKey,
+    detail: typeof pe.detail === "number" ? pe.detail : 0,
     target: e.target as HTMLElement,
     currentTarget,
     capture: () => {

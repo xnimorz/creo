@@ -96,6 +96,7 @@ type PointerEventData = BaseEventData & {
   ctrlKey: boolean;
   metaKey: boolean;
   shiftKey: boolean;
+  detail: number;             // click count; 0 when the keyboard pressed it (Enter / Space)
   target: HTMLElement;
   currentTarget: HTMLElement; // element the handler is bound to
   capture: () => void;        // setPointerCapture on currentTarget
