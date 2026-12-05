@@ -117,6 +117,25 @@ export type BeforeToggleEventData = BaseEventData & {
   newState: string;
 };
 
+/** A custom event's (`CustomEvent`), bound by its exact name. */
+export type CustomEventData = BaseEventData & {
+  /** `CustomEvent.detail` (undefined for a plain Event). */
+  detail: unknown;
+  target: HTMLElement;
+  /** Element the handler is bound to. */
+  currentTarget: HTMLElement;
+  nativeEvent: Event;
+};
+
+/**
+ * Custom events: a name with a `:` or a `-` (`"app:select"`, `"emoji-click"`)
+ * is bound as written — case kept — and reaches its handler whether or not it
+ * bubbles.
+ */
+export type CustomEvents = {
+  [name: `${string}:${string}` | `${string}-${string}`]: (e: CustomEventData) => void;
+};
+
 /** Receiver of `<button commandfor command>`; custom commands start with `--`. */
 export type CommandEventData = BaseEventData & {
   command: string;
@@ -236,8 +255,8 @@ export type WithCapture<Events> = Events & {
 export function html<
   Attrs extends HtmlAttrs = HtmlAttrs,
   Events = ContainerEvents,
->(tag: string): PublicView<Attrs & { on?: Partial<WithCapture<Events>> }, Element> {
-  const fn: ViewFn<Attrs & { on?: Partial<WithCapture<Events>> }, Element> = <Props>({
+>(tag: string): PublicView<Attrs & { on?: Partial<WithCapture<Events>> & CustomEvents }, Element> {
+  const fn: ViewFn<Attrs & { on?: Partial<WithCapture<Events>> & CustomEvents }, Element> = <Props>({
     slot,
   }: {
     slot: Slot;

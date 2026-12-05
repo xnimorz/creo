@@ -29,6 +29,15 @@ const $STOPPED = Symbol("creo.stopped");
 
 type EventPayload = Record<string, unknown> & { [$STOPPED]?: boolean };
 
+// A custom event's name has a `:` or a `-`, which no DOM event's has: it is
+// bound as written (case kept), listened for in the capture phase so one that
+// doesn't bubble still reaches the container, and run on its target alone
+// unless it bubbles.
+function isCustom(domEvent: string): boolean {
+  return domEvent.includes(":") || domEvent.includes("-");
+}
+
+
 const containerState = new WeakMap<
   HTMLElement,
   {
@@ -92,10 +101,12 @@ function unguardPresses(container: HTMLElement): void {
   pressGuards.delete(container);
 }
 
-// `keyDownCapture` → keydown in the capture phase
+// `keyDownCapture` → keydown in the capture phase; a custom event's name is
+// kept as written
 const CAPTURE_SUFFIX = "Capture";
 
 function eventSlot(name: string): { dom: string; capture: boolean } {
+  if (isCustom(name)) return { dom: name, capture: false };
   if (name.length > CAPTURE_SUFFIX.length && name.endsWith(CAPTURE_SUFFIX)) {
     return { dom: name.slice(0, -CAPTURE_SUFFIX.length).toLowerCase(), capture: true };
   }
@@ -112,7 +123,8 @@ function getState(container: HTMLElement) {
       captureCounts: new Map(),
       handler(e: Event) {
         const domEvent = e.type;
-        const noWalk = NO_WALK_EVENTS.has(domEvent);
+        const noWalk =
+          NO_WALK_EVENTS.has(domEvent) || (!e.bubbles && isCustom(domEvent));
         let dom = e.target as
           | (HTMLElement & { [$EV]?: Record<string, Function> })
           | null;
@@ -191,7 +203,7 @@ function listenerOptions(
   domEvent: string,
   captureHandler = false,
 ): boolean | AddEventListenerOptions {
-  const capture = captureHandler || CAPTURE_EVENTS.has(domEvent);
+  const capture = captureHandler || CAPTURE_EVENTS.has(domEvent) || isCustom(domEvent);
   if (PASSIVE_EVENTS.has(domEvent)) {
     return { capture, passive: true };
   }
@@ -390,6 +402,13 @@ function mapEventData(
   } else if (domEvent === "focus" || domEvent === "blur") {
     data = {
       relatedTarget: ((e as FocusEvent).relatedTarget as Element | null) ?? null,
+    };
+  } else if (isCustom(domEvent)) {
+    data = {
+      detail: (e as CustomEvent).detail,
+      target: e.target as HTMLElement,
+      currentTarget,
+      nativeEvent: e,
     };
   } else if (domEvent === "keydown" || domEvent === "keyup") {
     const ke = e as KeyboardEvent;
