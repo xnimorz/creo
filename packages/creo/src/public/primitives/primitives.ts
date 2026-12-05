@@ -64,7 +64,10 @@ export type InputEventData = BaseEventData & {
   inputType: string;
 };
 
-export type FocusEventData = BaseEventData;
+export type FocusEventData = BaseEventData & {
+  /** Where the focus goes (`blur`) or comes from (`focus`); null outside the page or nowhere. */
+  relatedTarget: Element | null;
+};
 
 export type ScrollEventData = BaseEventData & {
   scrollTop: number;
