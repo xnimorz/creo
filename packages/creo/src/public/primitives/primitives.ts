@@ -44,6 +44,8 @@ export type KeyEventData = BaseEventData & {
   ctrlKey: boolean;
   metaKey: boolean;
   shiftKey: boolean;
+  /** Part of an IME composition (Japanese, Chinese…): its Enter picks a word, it doesn't submit. */
+  isComposing: boolean;
 };
 
 export type InputEventData = BaseEventData & {
