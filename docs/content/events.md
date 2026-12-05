@@ -124,6 +124,7 @@ Used by `keyDown`, `keyUp`. While `isComposing` is true the keys belong to an in
 type InputEventData = BaseEventData & {
   value: string;    // current input value
   checked: boolean; // checkbox / radio state
+  inputType: string; // "insertText", "deleteContentBackward", "historyUndo"…; "" for change
 };
 ```
 

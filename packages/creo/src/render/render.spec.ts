@@ -3313,3 +3313,30 @@ describe("Key events", () => {
     expect(got).toEqual([true, false]);
   });
 });
+
+// ---------------------------------------------------------------------------
+// Input event payload
+// ---------------------------------------------------------------------------
+
+describe("Input events", () => {
+  it("say what kind of edit made them", () => {
+    const got: string[] = [];
+    const App = view<void>(() => ({
+      render() {
+        input({ class: "field", on: { input: (e) => got.push(e.inputType), change: (e) => got.push(`change:${e.inputType}`) } });
+      },
+    }));
+    const c = document.createElement("div");
+    const eng = new Engine(new HtmlRender(c), () => {});
+    orchestrator.setCurrentEngine(eng);
+    eng.createRoot(() => { App(); }, {});
+    eng.render();
+
+    const field = c.querySelector(".field")!;
+    const InputEvent = (win as Wildcard).InputEvent;
+    field.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: "a" }));
+    field.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "historyUndo" }));
+    field.dispatchEvent(new (win as Wildcard).Event("change", { bubbles: true }));
+    expect(got).toEqual(["insertText", "historyUndo", "change:"]);
+  });
+});

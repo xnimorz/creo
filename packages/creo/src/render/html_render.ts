@@ -239,7 +239,11 @@ function mapEventData(
     data = { clipboardData: ce.clipboardData ?? null };
   } else if (domEvent === "input" || domEvent === "change") {
     const target = e.target as HTMLInputElement;
-    data = { value: target.value, checked: !!target.checked };
+    data = {
+      value: target.value,
+      checked: !!target.checked,
+      inputType: (e as InputEvent).inputType ?? "",
+    };
   } else if (MEDIA_EVENTS.has(domEvent)) {
     const target = e.target as HTMLMediaElement;
     data = {
