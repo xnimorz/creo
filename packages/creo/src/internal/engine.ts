@@ -28,6 +28,9 @@ function getConsumerRef(view: ViewRecord): Maybe<Ref<unknown>> {
   return view.props?.ref;
 }
 
+// A view that keeps setting its own state in render() would never settle
+const MAX_RENDERS_AGAIN = 100;
+
 export class Engine {
   #dirtyQueue = new Set<ViewRecord>();
   #collector: Maybe<ViewRecord[]>;
@@ -36,6 +39,13 @@ export class Engine {
   #scheduler: Scheduler;
   #renderScheduled = false;
   #rendering = false;
+
+  // The view whose render() is running, and the views set dirty while their
+  // own render() ran: that render read what was there before, so they render
+  // again in the same pass
+  #inRender: Maybe<ViewRecord>;
+  #again = new Set<ViewRecord>();
+  #againCount = new Map<ViewRecord, number>();
 
   // Reused to reduce GC
   #idxScratch: number[] = [];
@@ -180,11 +190,25 @@ export class Engine {
   ): void {
     if (view.flags & F_DISPOSED) return;
     if (view.flags & F_DIRTY) {
+      if (view === this.#inRender) this.#again.add(view);
       return;
     }
     view.flags |= F_DIRTY;
     this.#dirtyQueue.add(view);
     this.schedule();
+  }
+
+  /** A view set dirty during its own render(), queued again once it is clean. */
+  #renderAgain(view: ViewRecord): void {
+    if (!this.#again.delete(view)) return;
+    const n = (this.#againCount.get(view) ?? 0) + 1;
+    if (n > MAX_RENDERS_AGAIN) {
+      throw new Error(
+        `creo: a view set its own state during render() ${MAX_RENDERS_AGAIN} times in one pass — a set that never settles`,
+      );
+    }
+    this.#againCount.set(view, n);
+    this.markDirty(view);
   }
 
   markMoved<Props = Wildcard, Api = Wildcard, RenderRef = Wildcard>(
@@ -322,7 +346,13 @@ export class Engine {
     this.#runFrom = this.#runTo = 0;
     let pendingChildren: Maybe<ViewRecord[]> = null;
     if (view.body?.render) {
-      pendingChildren = this.#collect(view.body.render, [], view);
+      const outer = this.#inRender;
+      this.#inRender = view;
+      try {
+        pendingChildren = this.#collect(view.body.render, [], view);
+      } finally {
+        this.#inRender = outer;
+      }
     }
 
     if (pendingChildren == null || pendingChildren.length === 0) {
@@ -624,6 +654,7 @@ export class Engine {
     this.renderer.render(view);
     // Clear before descending so descendants can re-queue this view
     view.flags &= ~(F_DIRTY | F_MOVED);
+    this.#renderAgain(view);
     if (view.body?.onMount) {
       const b = view.body;
       cbs.push(() => b.onMount!());
@@ -661,6 +692,7 @@ export class Engine {
 
     orchestrator.setCurrentEngine(this);
     this.#rendering = true;
+    this.#againCount.clear();
 
     try {
       const cbs: (() => void)[] = [];
@@ -685,6 +717,7 @@ export class Engine {
           this.renderer.render(view);
           view.flags &= ~F_DIRTY;
           view.flags &= ~F_MOVED;
+          this.#renderAgain(view);
 
           if (view.body?.onUpdateAfter) {
             const b = view.body;
@@ -703,6 +736,8 @@ export class Engine {
     } catch (e) {
       orchestrator.setCurrentEngine(null);
       this.#rendering = false;
+      this.#inRender = null;
+      this.#again.clear();
       throw e;
     }
   }

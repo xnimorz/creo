@@ -3713,3 +3713,91 @@ describe("Custom events", () => {
     expect(got).toEqual(["screenCapture"]);
   });
 });
+
+// ---------------------------------------------------------------------------
+// A set made while the view itself renders
+// ---------------------------------------------------------------------------
+
+describe("A set during the view's own render", () => {
+  function mount(app: () => void) {
+    const c = document.createElement("div");
+    const eng = new Engine(new HtmlRender(c), () => {});
+    orchestrator.setCurrentEngine(eng);
+    eng.createRoot(app, {});
+    eng.render();
+    return { c, eng };
+  }
+
+  it("renders the view again in the same pass (a guard redirecting)", () => {
+    const route = store.new("/locked");
+    const App = view(({ use }) => {
+      const r = use(route);
+      return {
+        render() {
+          if (r.get() === "/locked") r.set("/login");
+          div({ class: "page" }, r.get());
+        },
+      };
+    });
+    const { c, eng } = mount(() => App());
+    expect(c.querySelector(".page")!.textContent).toBe("/login");
+    route.set("/locked");
+    eng.render();
+    expect(c.querySelector(".page")!.textContent).toBe("/login");
+  });
+
+  it("applies a state set during the first render, read before it was set", () => {
+    let renders = 0;
+    const App = view(({ use }) => {
+      const n = use(0);
+      return {
+        render() {
+          renders++;
+          const shown = n.get();
+          if (shown < 3) n.set(shown + 1);
+          span({ class: "n" }, String(shown));
+        },
+      };
+    });
+    const { c } = mount(() => App());
+    expect(c.querySelector(".n")!.textContent).toBe("3");
+    expect(renders).toBe(4);
+  });
+
+  it("still ignores a set in the view function's body, before the first render", () => {
+    let renders = 0;
+    const App = view(({ use }) => {
+      const n = use(0);
+      n.set(5);
+      return {
+        render() {
+          renders++;
+          span({ class: "n" }, String(n.get()));
+        },
+      };
+    });
+    const { c } = mount(() => App());
+    expect(c.querySelector(".n")!.textContent).toBe("5");
+    expect(renders).toBe(1);
+  });
+
+  it("throws on a set that never settles, and the engine renders on after it", () => {
+    let loop: Reactive<boolean>;
+    const App = view(({ use }) => {
+      loop = use(false);
+      const tick = use({});
+      return {
+        render() {
+          if (loop.get()) tick.set({});
+          span({ class: "ok" }, "ok");
+        },
+      };
+    });
+    const { c, eng } = mount(() => App());
+    loop!.set(true);
+    expect(() => eng.render()).toThrow(/never settles/);
+    loop!.set(false);
+    eng.render();
+    expect(c.querySelector(".ok")!.textContent).toBe("ok");
+  });
+});
