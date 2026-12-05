@@ -3287,3 +3287,29 @@ describe("Key events", () => {
     ]);
   });
 });
+
+// ---------------------------------------------------------------------------
+// Key events during an IME composition
+// ---------------------------------------------------------------------------
+
+describe("Key events", () => {
+  it("say whether they are part of an IME composition", () => {
+    const got: boolean[] = [];
+    const App = view<void>(() => ({
+      render() {
+        input({ class: "field", on: { keyDown: (e) => got.push(e.isComposing) } });
+      },
+    }));
+    const c = document.createElement("div");
+    const eng = new Engine(new HtmlRender(c), () => {});
+    orchestrator.setCurrentEngine(eng);
+    eng.createRoot(() => { App(); }, {});
+    eng.render();
+
+    const field = c.querySelector(".field")!;
+    const KeyboardEvent = (win as Wildcard).KeyboardEvent;
+    field.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "Enter", isComposing: true }));
+    field.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "Enter" }));
+    expect(got).toEqual([true, false]);
+  });
+});

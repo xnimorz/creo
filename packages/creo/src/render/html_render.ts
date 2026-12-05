@@ -286,6 +286,7 @@ function mapEventData(
       ctrlKey: ke.ctrlKey,
       metaKey: ke.metaKey,
       shiftKey: ke.shiftKey,
+      isComposing: ke.isComposing,
     };
   } else {
     data = {};

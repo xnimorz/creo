@@ -112,10 +112,11 @@ type KeyEventData = BaseEventData & {
   ctrlKey: boolean;
   metaKey: boolean;
   shiftKey: boolean;
+  isComposing: boolean; // inside an IME composition
 };
 ```
 
-Used by `keyDown`, `keyUp`.
+Used by `keyDown`, `keyUp`. While `isComposing` is true the keys belong to an input method (Japanese, Chinese, Korean…): an Enter there picks a word, so a field that submits on Enter should skip it.
 
 ### InputEventData
 
