@@ -140,10 +140,11 @@ type HtmlAttrs = {
   ref?: Ref<Element>;  // DOM element after mount, null after unmount
   exit?: (el: Element, done: () => void) => void;  // animate out before removal
   [attr: string]: unknown;  // open index signature for any HTML attribute
+  [handler: `on${"A" | "B" | /* … */ "Z"}${string}`]: never;  // no flat onClick
 };
 ```
 
-The open index signature means you can pass any attribute -- Creo will set it via `setAttribute`. Event handlers are not attributes: a flat `onClick` prop still typechecks but ends up as a dead string attribute. Put handlers under `on: { click }`.
+The open index signature means you can pass any attribute -- Creo will set it via `setAttribute`. Event handlers are not attributes: a flat `onClick` prop would end up as a dead string attribute, so the types reject it (`onClick`, `onKeyDown` — any `on` followed by a capital). Put handlers under `on: { click }`.
 
 ### Exit transitions
 

@@ -3949,3 +3949,21 @@ describe("Exit transitions", () => {
     expect(r.renderToString()).toBe('<div class="card">x</div>');
   });
 });
+
+// ---------------------------------------------------------------------------
+// HtmlAttrs typing: no flat onClick
+// ---------------------------------------------------------------------------
+
+describe("Primitive props' types", () => {
+  it("reject a flat onClick and keep on, data-, aria- and lowercase attributes", () => {
+    // Checked by the typecheck, never called
+    const typed = () => {
+      // @ts-expect-error a flat handler is no handler: it goes under `on`
+      div({ onClick: () => {} });
+      // @ts-expect-error any `on` and a capital
+      input({ onKeyDown: () => {} });
+      button({ on: { click: () => {} }, "data-x": "1", "aria-label": "x", onclick: "legacy", online: true });
+    };
+    expect(typeof typed).toBe("function");
+  });
+});
