@@ -27,6 +27,11 @@ export type PointerEventData = BaseEventData & {
   pointerType: "mouse" | "touch" | "pen" | "";
   button: number;
   buttons: number;
+  /** Modifier keys held: ⌘-click, ⇧-click, ⌥-drag. */
+  altKey: boolean;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  shiftKey: boolean;
   target: HTMLElement;
   /** Element the handler is bound to. */
   currentTarget: HTMLElement;

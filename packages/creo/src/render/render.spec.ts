@@ -3340,3 +3340,31 @@ describe("Input events", () => {
     expect(got).toEqual(["insertText", "historyUndo", "change:"]);
   });
 });
+
+// ---------------------------------------------------------------------------
+// Modifier keys on pointer events
+// ---------------------------------------------------------------------------
+
+describe("Pointer events", () => {
+  it("carry the modifier keys held", () => {
+    const got: any[] = [];
+    const App = view<void>(() => ({
+      render() {
+        div({ class: "row", on: { click: (e) => got.push(e), pointerDown: (e) => got.push(e) } });
+      },
+    }));
+    const c = document.createElement("div");
+    const eng = new Engine(new HtmlRender(c), () => {});
+    orchestrator.setCurrentEngine(eng);
+    eng.createRoot(() => { App(); }, {});
+    eng.render();
+
+    const row = c.querySelector(".row")!;
+    row.dispatchEvent(new (win as Wildcard).MouseEvent("click", { bubbles: true, metaKey: true, shiftKey: true }));
+    row.dispatchEvent(new (win as Wildcard).PointerEvent("pointerdown", { bubbles: true, altKey: true, ctrlKey: true }));
+    expect(got.map((e) => [e.altKey, e.ctrlKey, e.metaKey, e.shiftKey])).toEqual([
+      [false, false, true, true],
+      [true, true, false, false],
+    ]);
+  });
+});
