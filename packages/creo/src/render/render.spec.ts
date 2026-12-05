@@ -3216,6 +3216,27 @@ describe("Children that go to none and back", () => {
     expect(c.querySelector(".list")!.textContent).toBe("c");
   });
 
+  it("mounts an element's new unkeyed child after it had none", () => {
+    let on: Reactive<boolean>;
+    const App = view(({ use }) => {
+      on = use(true);
+      return {
+        render() {
+          div({ class: "host" }, () => {
+            if (on.get()) input({ class: "field" });
+          });
+        },
+      };
+    });
+    const { c, eng } = mount(() => App());
+    on!.set(false);
+    eng.render();
+    expect(c.querySelector(".field")).toBeNull();
+    on!.set(true);
+    eng.render();
+    expect(c.querySelector(".field")).not.toBeNull();
+  });
+
   it("mounts a composite's new children after it rendered nothing", () => {
     let on: Reactive<boolean>;
     const Maybe = view(({ use }) => {
