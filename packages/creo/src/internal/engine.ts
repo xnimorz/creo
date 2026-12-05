@@ -326,7 +326,13 @@ export class Engine {
     }
 
     if (pendingChildren == null || pendingChildren.length === 0) {
-      if (view.children) for (const child of view.children) this.dispose(child);
+      if (view.children) {
+        for (const child of view.children) this.dispose(child);
+        // Forget them: the next render with children diffed against the
+        // disposed ones and never put the new ones in the DOM.
+        view.children = null;
+        view.keyToView?.clear();
+      }
       return;
     }
 

@@ -3180,3 +3180,80 @@ function findJsonNodes(node: JsonNode, type: string): JsonNode[] {
   }
   return results;
 }
+
+// ---------------------------------------------------------------------------
+// Children going to none and back
+// ---------------------------------------------------------------------------
+
+describe("Children that go to none and back", () => {
+  function mount(app: () => void, c = document.createElement("div")) {
+    const eng = new Engine(new HtmlRender(c), () => {});
+    orchestrator.setCurrentEngine(eng);
+    eng.createRoot(app, {});
+    eng.render();
+    return { c, eng };
+  }
+
+  it("mounts an element's new children after it had none", () => {
+    let items: Reactive<string[]>;
+    const App = view(({ use }) => {
+      items = use(["a", "b"]);
+      return {
+        render() {
+          div({ class: "list" }, () => {
+            for (const id of items.get()) span({ key: id }, id);
+          });
+        },
+      };
+    });
+    const { c, eng } = mount(() => App());
+    expect(c.textContent).toBe("ab");
+    items!.set([]);
+    eng.render();
+    expect(c.textContent).toBe("");
+    items!.set(["c"]);
+    eng.render();
+    expect(c.querySelector(".list")!.textContent).toBe("c");
+  });
+
+  it("mounts an element's new unkeyed child after it had none", () => {
+    let on: Reactive<boolean>;
+    const App = view(({ use }) => {
+      on = use(true);
+      return {
+        render() {
+          div({ class: "host" }, () => {
+            if (on.get()) input({ class: "field" });
+          });
+        },
+      };
+    });
+    const { c, eng } = mount(() => App());
+    on!.set(false);
+    eng.render();
+    expect(c.querySelector(".field")).toBeNull();
+    on!.set(true);
+    eng.render();
+    expect(c.querySelector(".field")).not.toBeNull();
+  });
+
+  it("mounts a composite's new children after it rendered nothing", () => {
+    let on: Reactive<boolean>;
+    const Maybe = view(({ use }) => {
+      on = use(true);
+      return {
+        render() {
+          if (on.get()) span(_, "here");
+        },
+      };
+    });
+    const { c, eng } = mount(() => div(_, () => Maybe()));
+    expect(c.textContent).toBe("here");
+    on!.set(false);
+    eng.render();
+    expect(c.textContent).toBe("");
+    on!.set(true);
+    eng.render();
+    expect(c.textContent).toBe("here");
+  });
+});
