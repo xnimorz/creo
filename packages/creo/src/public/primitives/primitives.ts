@@ -246,6 +246,11 @@ export type HtmlAttrs = {
    */
   exit?: (el: Element, done: () => void) => void;
   [attr: string]: unknown;
+  /**
+   * A flat `onClick` is no handler — it would become a dead string attribute.
+   * Handlers go under `on: { click }`.
+   */
+  [handler: `on${UpperLetter}${string}`]: never;
 };
 
 /**
@@ -256,6 +261,10 @@ export type HtmlAttrs = {
 export type WithCapture<Events> = Events & {
   [K in keyof Events & string as `${K}Capture`]: Events[K];
 };
+
+type UpperLetter =
+  | "A" | "B" | "C" | "D" | "E" | "F" | "G" | "H" | "I" | "J" | "K" | "L" | "M"
+  | "N" | "O" | "P" | "Q" | "R" | "S" | "T" | "U" | "V" | "W" | "X" | "Y" | "Z";
 
 export function html<
   Attrs extends HtmlAttrs = HtmlAttrs,
