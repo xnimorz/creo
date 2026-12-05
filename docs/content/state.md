@@ -57,6 +57,8 @@ const rename = () => name.set("Bob");
 
 `.set()` applies the value **immediately** -- calling `.get()` right after `.set()` returns the new value. A re-render is then scheduled through the engine's scheduler.
 
+A `.set()` made while the view's own `render()` runs — a guard that redirects, a value derived and stored — renders the view again in the same pass, after the current render finishes. A set that never settles (a new value on every render) throws after 100 renders in one pass. Sets in the view function's body, before its first render, don't re-render: that render reads them.
+
 ### .update(fn)
 
 Apply a function to the current value:
