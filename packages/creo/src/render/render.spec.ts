@@ -3430,3 +3430,35 @@ describe("Event payloads", () => {
     expect(seen).toEqual([true]);
   });
 });
+
+// ---------------------------------------------------------------------------
+// Focus events' relatedTarget
+// ---------------------------------------------------------------------------
+
+describe("Focus events", () => {
+  it("say where the focus goes and where it came from", () => {
+    const got: string[] = [];
+    const name = (el: Element | null) => (el ? el.className : "null");
+    const App = view<void>(() => ({
+      render() {
+        div({ class: "menu", on: { blur: (e) => got.push(`blur→${name(e.relatedTarget)}`), focus: (e) => got.push(`focus←${name(e.relatedTarget)}`) } }, () => {
+          input({ class: "a" });
+          input({ class: "b" });
+        });
+      },
+    }));
+    const c = document.createElement("div");
+    const eng = new Engine(new HtmlRender(c), () => {});
+    orchestrator.setCurrentEngine(eng);
+    eng.createRoot(() => { App(); }, {});
+    eng.render();
+
+    const a = c.querySelector(".a")!;
+    const b = c.querySelector(".b")!;
+    const FocusEvent = (win as Wildcard).FocusEvent;
+    a.dispatchEvent(new FocusEvent("blur", { relatedTarget: b }));
+    b.dispatchEvent(new FocusEvent("focus", { relatedTarget: a }));
+    b.dispatchEvent(new FocusEvent("blur", { relatedTarget: null }));
+    expect(got).toEqual(["blur→b", "focus←a", "blur→null"]);
+  });
+});

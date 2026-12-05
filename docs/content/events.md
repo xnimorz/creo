@@ -139,10 +139,12 @@ Used by `input`, `change`.
 ### FocusEventData
 
 ```ts
-type FocusEventData = BaseEventData;
+type FocusEventData = BaseEventData & {
+  relatedTarget: Element | null; // where the focus goes (blur) or comes from (focus)
+};
 ```
 
-Used by `focus`, `blur`. Contains only the base methods.
+Used by `focus`, `blur`. They are delegated in the capture phase, so a handler on an element also runs for its descendants — like `focusin` / `focusout`. `relatedTarget` tells whether the focus stays inside: a menu closes on `blur` only when `!menu.contains(e.relatedTarget)`.
 
 ## Event type maps
 

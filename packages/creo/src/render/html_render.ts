@@ -285,6 +285,10 @@ function mapEventData(
       command: ce.command ?? "",
       source: (ce.source as HTMLElement) ?? (e.target as HTMLElement),
     };
+  } else if (domEvent === "focus" || domEvent === "blur") {
+    data = {
+      relatedTarget: ((e as FocusEvent).relatedTarget as Element | null) ?? null,
+    };
   } else if (domEvent === "keydown" || domEvent === "keyup") {
     const ke = e as KeyboardEvent;
     // The modifiers too: ⌥↑ is not ↑
