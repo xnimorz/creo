@@ -51,6 +51,8 @@ export type KeyEventData = BaseEventData & {
 export type InputEventData = BaseEventData & {
   value: string;
   checked: boolean;
+  /** What the edit was — "insertText", "deleteContentBackward", "historyUndo"…; "" for `change`. */
+  inputType: string;
 };
 
 export type FocusEventData = BaseEventData;
