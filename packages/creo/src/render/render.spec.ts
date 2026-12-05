@@ -3801,3 +3801,52 @@ describe("A set during the view's own render", () => {
     expect(c.querySelector(".ok")!.textContent).toBe("ok");
   });
 });
+
+// ---------------------------------------------------------------------------
+// ctx.flush
+// ---------------------------------------------------------------------------
+
+describe("ctx.flush", () => {
+  it("renders a set at once, so a handler can focus what it showed", () => {
+    let focusedInHandler = false;
+    const App = view(({ use, flush }) => {
+      const editing = use(false);
+      let field: HTMLInputElement | null = null;
+      return {
+        render() {
+          if (editing.get()) input({ class: "field", ref: (el) => { field = el as HTMLInputElement | null; } });
+          else span({ class: "label", on: { click: () => { editing.set(true); flush(); field?.focus(); focusedInHandler = document.activeElement === field && field !== null; } } }, "Title");
+        },
+      };
+    });
+    const c = document.createElement("div");
+    document.body.append(c);
+    let scheduled = 0;
+    const eng = new Engine(new HtmlRender(c), () => { scheduled++; });
+    orchestrator.setCurrentEngine(eng);
+    eng.createRoot(() => App(), {});
+    eng.render();
+    (c.querySelector(".label") as HTMLElement).click();
+    expect(c.querySelector(".field")).not.toBeNull();
+    expect(focusedInHandler).toBe(true);
+    c.remove();
+  });
+
+  it("does nothing when called during a render", () => {
+    let renders = 0;
+    const App = view(({ flush }) => ({
+      render() {
+        renders++;
+        flush();
+        span(_, "x");
+      },
+    }));
+    const c = document.createElement("div");
+    const eng = new Engine(new HtmlRender(c), () => {});
+    orchestrator.setCurrentEngine(eng);
+    eng.createRoot(() => App(), {});
+    eng.render();
+    expect(renders).toBe(1);
+    expect(c.textContent).toBe("x");
+  });
+});

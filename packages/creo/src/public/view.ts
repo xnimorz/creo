@@ -46,6 +46,12 @@ export type ViewFn<Props, Api> = {
     use: Use;
     slot: Slot;
     ref: RefSetter<Api>;
+    /**
+     * Renders what is pending now, instead of at the scheduled time — so an
+     * event handler can reach what a set just rendered (focus a field it
+     * showed, measure it). Does nothing while a render is running.
+     */
+    flush: () => void;
   }): ViewBody<Props>;
   [$primitive]?: string;
 };
