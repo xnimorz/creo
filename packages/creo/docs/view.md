@@ -24,7 +24,7 @@ App(); // no args needed
 
 ## ViewFn and context
 
-The function passed to `view()` receives a **context object** (`ctx`) with four fields:
+The function passed to `view()` receives a **context object** (`ctx`) with five fields:
 
 ```ts
 const MyComponent = view<{ title: string }>((ctx) => {
@@ -32,6 +32,7 @@ const MyComponent = view<{ title: string }>((ctx) => {
   // ctx.use   -- factory to create reactive state or subscribe to stores
   // ctx.slot  -- renders the children passed by the caller
   // ctx.ref   -- publishes an API object into the consumer's `ref`
+  // ctx.flush -- renders pending updates now, synchronously
 
   return {
     render() { /* ... */ },
@@ -86,6 +87,30 @@ If the caller provided no slot, `ctx.slot()` renders nothing.
 ### ctx.ref
 
 Publishes an API object into the consumer's `ref` prop. See "Exposing an API via `ref`" below.
+
+### ctx.flush
+
+A `.set()` schedules a render (by default in a microtask), so the DOM it
+produces isn't there yet in the handler that called it. `ctx.flush()` renders
+every pending update now — of this view and any other — so the handler can
+reach the result: focus the field it just showed, measure a row, scroll to it.
+
+```ts
+const Title = view<{ text: string }>(({ props, use, flush }) => {
+  const editing = use(false);
+  let field: HTMLInputElement | null = null;
+  return {
+    render() {
+      if (editing.get()) input({ ref: (el) => { field = el as HTMLInputElement | null; }, value: props().text });
+      else span({ on: { click: () => { editing.set(true); flush(); field?.focus(); } } }, props().text);
+    },
+  };
+});
+```
+
+Focusing in the handler itself matters on iOS: the on-screen keyboard comes up
+only for a `focus()` made while the tap is handled, not for one in a later
+frame. `flush()` does nothing when called during a render.
 
 ## ViewBody
 

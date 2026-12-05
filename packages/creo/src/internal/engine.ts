@@ -163,6 +163,7 @@ export class Engine {
         view.publicRef = value;
         applyRef(getConsumerRef(view), value);
       },
+      flush: () => this.render(),
     });
   }
 
