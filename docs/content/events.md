@@ -79,6 +79,7 @@ All event data types extend `BaseEventData`:
 type BaseEventData = {
   stopPropagation: () => void;
   preventDefault: () => void;
+  defaultPrevented: boolean; // cancelled by an inner handler, a native listener, or this one
 };
 ```
 

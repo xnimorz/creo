@@ -304,7 +304,13 @@ function mapEventData(
     e.stopPropagation();
     data[$STOPPED] = true;
   };
-  data.preventDefault = () => e.preventDefault();
+  // Read as the handler is called (each gets its own payload), and kept true
+  // once it cancels the event itself
+  data.defaultPrevented = e.defaultPrevented;
+  data.preventDefault = () => {
+    e.preventDefault();
+    data.defaultPrevented = e.defaultPrevented;
+  };
   return data;
 }
 

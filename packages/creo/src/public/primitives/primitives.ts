@@ -17,6 +17,8 @@ import { orchestrator } from "@/internal/orchestrator";
 export type BaseEventData = {
   stopPropagation: () => void;
   preventDefault: () => void;
+  /** Whether the event was cancelled — by an inner handler, a native listener, or this one. */
+  defaultPrevented: boolean;
 };
 
 export type PointerEventData = BaseEventData & {

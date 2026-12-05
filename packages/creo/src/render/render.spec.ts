@@ -3395,3 +3395,38 @@ describe("Pointer events", () => {
     expect(got).toEqual([1, 2, 0]);
   });
 });
+
+// ---------------------------------------------------------------------------
+// defaultPrevented
+// ---------------------------------------------------------------------------
+
+describe("Event payloads", () => {
+  function mount(app: () => void) {
+    const c = document.createElement("div");
+    const eng = new Engine(new HtmlRender(c), () => {});
+    orchestrator.setCurrentEngine(eng);
+    eng.createRoot(app, {});
+    eng.render();
+    return c;
+  }
+
+  it("say whether an inner handler cancelled the event", () => {
+    const seen: boolean[] = [];
+    const c = mount(() =>
+      div({ class: "page", on: { contextmenu: (e) => seen.push(e.defaultPrevented) } }, () => {
+        div({ class: "inner", on: { contextmenu: (e) => { seen.push(e.defaultPrevented); e.preventDefault(); seen.push(e.defaultPrevented); } } });
+      }),
+    );
+    c.querySelector(".inner")!.dispatchEvent(new (win as Wildcard).MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+    expect(seen).toEqual([false, true, true]);
+  });
+
+  it("say whether a native listener cancelled it first", () => {
+    const seen: boolean[] = [];
+    const c = mount(() => div({ class: "page", on: { contextmenu: (e) => seen.push(e.defaultPrevented) } }, () => div({ class: "held" })));
+    const held = c.querySelector(".held")!;
+    held.addEventListener("contextmenu", (e) => e.preventDefault());
+    held.dispatchEvent(new (win as Wildcard).MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+    expect(seen).toEqual([true]);
+  });
+});
