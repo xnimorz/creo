@@ -224,11 +224,20 @@ export type HtmlAttrs = {
   [attr: string]: unknown;
 };
 
+/**
+ * Each event again as `<name>Capture` (`keyDownCapture`, `inputCapture`…):
+ * run in the capture phase — outermost element first, before the target and
+ * before any listener on the elements in between.
+ */
+export type WithCapture<Events> = Events & {
+  [K in keyof Events & string as `${K}Capture`]: Events[K];
+};
+
 export function html<
   Attrs extends HtmlAttrs = HtmlAttrs,
   Events = ContainerEvents,
->(tag: string): PublicView<Attrs & { on?: Partial<Events> }, Element> {
-  const fn: ViewFn<Attrs & { on?: Partial<Events> }, Element> = <Props>({
+>(tag: string): PublicView<Attrs & { on?: Partial<WithCapture<Events>> }, Element> {
+  const fn: ViewFn<Attrs & { on?: Partial<WithCapture<Events>> }, Element> = <Props>({
     slot,
   }: {
     slot: Slot;
