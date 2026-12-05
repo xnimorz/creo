@@ -108,6 +108,10 @@ Used by `click`, `dblclick`, `contextmenu`, and all `pointer*` events. `WheelEve
 type KeyEventData = BaseEventData & {
   key: string;   // e.g. "Enter", "a", "Escape"
   code: string;  // e.g. "KeyA", "Enter", "Space"
+  altKey: boolean;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  shiftKey: boolean;
 };
 ```
 

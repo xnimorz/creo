@@ -278,7 +278,15 @@ function mapEventData(
     };
   } else if (domEvent === "keydown" || domEvent === "keyup") {
     const ke = e as KeyboardEvent;
-    data = { key: ke.key, code: ke.code };
+    // The modifiers too: ⌥↑ is not ↑
+    data = {
+      key: ke.key,
+      code: ke.code,
+      altKey: ke.altKey,
+      ctrlKey: ke.ctrlKey,
+      metaKey: ke.metaKey,
+      shiftKey: ke.shiftKey,
+    };
   } else {
     data = {};
   }

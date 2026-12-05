@@ -3257,3 +3257,33 @@ describe("Children that go to none and back", () => {
     expect(c.textContent).toBe("here");
   });
 });
+
+// ---------------------------------------------------------------------------
+// Key event payload
+// ---------------------------------------------------------------------------
+
+describe("Key events", () => {
+  it("carry the modifier keys", () => {
+    const got: any[] = [];
+    const App = view<void>(() => ({
+      render() {
+        input({ class: "field", on: { keyDown: (e) => got.push(e) } });
+      },
+    }));
+    const c = document.createElement("div");
+    const eng = new Engine(new HtmlRender(c), () => {});
+    orchestrator.setCurrentEngine(eng);
+    eng.createRoot(() => { App(); }, {});
+    eng.render();
+
+    const field = c.querySelector(".field")!;
+    const KeyboardEvent = (win as Wildcard).KeyboardEvent;
+    field.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "ArrowUp", code: "ArrowUp", altKey: true }));
+    field.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "k", code: "KeyK", ctrlKey: true, metaKey: true, shiftKey: true }));
+
+    expect(got.map((e) => [e.key, e.altKey, e.ctrlKey, e.metaKey, e.shiftKey])).toEqual([
+      ["ArrowUp", true, false, false, false],
+      ["k", false, true, true, true],
+    ]);
+  });
+});

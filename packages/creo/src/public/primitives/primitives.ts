@@ -40,6 +40,10 @@ export type PointerEventData = BaseEventData & {
 export type KeyEventData = BaseEventData & {
   key: string;
   code: string;
+  altKey: boolean;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  shiftKey: boolean;
 };
 
 export type InputEventData = BaseEventData & {
