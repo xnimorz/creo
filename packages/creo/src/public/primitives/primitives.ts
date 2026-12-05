@@ -32,6 +32,8 @@ export type PointerEventData = BaseEventData & {
   ctrlKey: boolean;
   metaKey: boolean;
   shiftKey: boolean;
+  /** A click's count (2 for the second of a double click); 0 when the keyboard pressed the element. */
+  detail: number;
   target: HTMLElement;
   /** Element the handler is bound to. */
   currentTarget: HTMLElement;

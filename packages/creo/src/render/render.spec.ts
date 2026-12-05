@@ -3368,3 +3368,30 @@ describe("Pointer events", () => {
     ]);
   });
 });
+
+// ---------------------------------------------------------------------------
+// A click's detail
+// ---------------------------------------------------------------------------
+
+describe("Pointer events", () => {
+  it("carry detail: the click count, 0 for a keyboard press", () => {
+    const got: number[] = [];
+    const App = view<void>(() => ({
+      render() {
+        button({ class: "go", on: { click: (e) => got.push(e.detail) } }, "Go");
+      },
+    }));
+    const c = document.createElement("div");
+    const eng = new Engine(new HtmlRender(c), () => {});
+    orchestrator.setCurrentEngine(eng);
+    eng.createRoot(() => { App(); }, {});
+    eng.render();
+
+    const go = c.querySelector(".go")!;
+    const MouseEvent = (win as Wildcard).MouseEvent;
+    go.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+    go.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 2 }));
+    go.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 }));
+    expect(got).toEqual([1, 2, 0]);
+  });
+});
