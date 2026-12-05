@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from "bun:test";
 import { Window } from "happy-dom";
 import type { ViewFn } from "@/public/view";
 import { view } from "@/public/view";
-import { div, span, text, button, input, svg, html, video, audio, details, summary, form, dialog } from "@/public/primitives/primitives";
+import { div, span, text, button, input, svg, html, video, audio, details, summary, form, dialog, ul, li } from "@/public/primitives/primitives";
 import type { Reactive } from "@/public/state";
 import { store } from "@/public/store";
 import { Engine } from "@/internal/engine";
@@ -3848,5 +3848,104 @@ describe("ctx.flush", () => {
     eng.render();
     expect(renders).toBe(1);
     expect(c.textContent).toBe("x");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Exit transitions
+// ---------------------------------------------------------------------------
+
+describe("Exit transitions", () => {
+  function mount(app: () => void) {
+    const c = document.createElement("div");
+    const eng = new Engine(new HtmlRender(c), () => {});
+    orchestrator.setCurrentEngine(eng);
+    eng.createRoot(app, {});
+    eng.render();
+    return { c, eng };
+  }
+
+  it("keep a removed element in place, inert, until done", () => {
+    let shown: Reactive<boolean>;
+    let finish: (() => void) | null = null;
+    let refEl: Element | null | undefined;
+    const App = view(({ use }) => {
+      shown = use(true);
+      return {
+        render() {
+          div({ class: "page" }, () => {
+            if (shown.get()) div({ class: "drawer", ref: (el) => { refEl = el; }, exit: (_el, done) => { finish = done; } }, "Menu");
+            span({ class: "after" }, "after");
+          });
+        },
+      };
+    });
+    const { c, eng } = mount(() => App());
+    expect(c.querySelector(".drawer")!.hasAttribute("exit")).toBe(false);
+    shown!.set(false);
+    eng.render();
+    const drawer = c.querySelector(".drawer")!;
+    expect(drawer).not.toBeNull();
+    expect(drawer.hasAttribute("inert")).toBe(true);
+    expect(refEl).toBeNull();
+    finish!();
+    expect(c.querySelector(".drawer")).toBeNull();
+    finish!();
+    expect(c.querySelector(".page")!.textContent).toBe("after");
+  });
+
+  it("place the views rendered after it around it", () => {
+    let ids: Reactive<string[]>;
+    const finish: Record<string, () => void> = {};
+    const App = view(({ use }) => {
+      ids = use(["a", "b", "c"]);
+      return {
+        render() {
+          ul({ class: "list" }, () => {
+            for (const id of ids.get()) li({ key: id, class: id, exit: (_el, done) => { finish[id] = done; } }, id);
+          });
+        },
+      };
+    });
+    const { c, eng } = mount(() => App());
+    const text = () => Array.from(c.querySelectorAll("li")).map((el) => el.textContent).join("");
+    ids!.set(["a", "c", "d"]);
+    eng.render();
+    expect(text()).toBe("abcd");
+    finish.b!();
+    expect(text()).toBe("acd");
+    ids!.set(["x", "a", "c", "d"]);
+    eng.render();
+    expect(text()).toBe("xacd");
+  });
+
+  it("are not run when an ancestor element is removed", () => {
+    let shown: Reactive<boolean>;
+    let ran = false;
+    const App = view(({ use }) => {
+      shown = use(true);
+      return {
+        render() {
+          div({ class: "page" }, () => {
+            span(_, "x");
+            if (shown.get()) div({ class: "outer" }, () => div({ class: "inner", exit: () => { ran = true; } }));
+          });
+        },
+      };
+    });
+    const { c, eng } = mount(() => App());
+    shown!.set(false);
+    eng.render();
+    expect(c.querySelector(".outer")).toBeNull();
+    expect(ran).toBe(false);
+  });
+
+  it("are left out of server-rendered HTML", () => {
+    const r = new HtmlStringRender();
+    const eng = new Engine(r, () => {});
+    orchestrator.setCurrentEngine(eng);
+    eng.createRoot(() => div({ class: "card", exit: (_el, done) => done() }, "x"), {});
+    eng.render();
+    expect(r.renderToString()).toBe('<div class="card">x</div>');
   });
 });

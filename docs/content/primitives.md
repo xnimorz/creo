@@ -138,11 +138,34 @@ type HtmlAttrs = {
   draggable?: boolean;
   popover?: string;  // Popover API: "auto" | "manual" | "hint"
   ref?: Ref<Element>;  // DOM element after mount, null after unmount
+  exit?: (el: Element, done: () => void) => void;  // animate out before removal
   [attr: string]: unknown;  // open index signature for any HTML attribute
 };
 ```
 
 The open index signature means you can pass any attribute -- Creo will set it via `setAttribute`. Event handlers are not attributes: a flat `onClick` prop still typechecks but ends up as a dead string attribute. Put handlers under `on: { click }`.
+
+### Exit transitions
+
+When an element with `exit` is removed — its condition went false, its item left
+the list — Creo calls `exit(el, done)` and leaves the element where it is until
+`done()` is called, so it can animate out. Meanwhile it is `inert` (nothing in
+it can be pressed or focused), its `ref` has already been given `null`, and the
+views rendered after it are placed around it.
+
+```ts
+const leave = (el: Element, done: () => void) => {
+  el.classList.add("card--leaving"); // a CSS animation
+  el.addEventListener("animationend", done, { once: true });
+  setTimeout(done, 400); // in case the animation never runs; done() runs once
+};
+
+for (const item of items.get()) div({ key: item.id, class: "card", exit: leave }, item.title);
+```
+
+`exit` runs only for the element that is removed itself: when an ancestor
+element is removed, everything inside it goes at once. Put `exit` on the
+outermost element a view renders to animate the whole view out.
 
 ## The html() factory
 
