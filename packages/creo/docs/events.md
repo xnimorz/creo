@@ -92,6 +92,10 @@ type PointerEventData = BaseEventData & {
   pointerType: "mouse" | "touch" | "pen" | "";
   button: number;
   buttons: number;
+  altKey: boolean;            // modifier keys held: ⌘-click, ⇧-click…
+  ctrlKey: boolean;
+  metaKey: boolean;
+  shiftKey: boolean;
   target: HTMLElement;
   currentTarget: HTMLElement; // element the handler is bound to
   capture: () => void;        // setPointerCapture on currentTarget

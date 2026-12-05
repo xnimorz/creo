@@ -199,6 +199,10 @@ function pointerPayload(
         : "",
     button: typeof pe.button === "number" ? pe.button : 0,
     buttons: typeof pe.buttons === "number" ? pe.buttons : 0,
+    altKey: !!pe.altKey,
+    ctrlKey: !!pe.ctrlKey,
+    metaKey: !!pe.metaKey,
+    shiftKey: !!pe.shiftKey,
     target: e.target as HTMLElement,
     currentTarget,
     capture: () => {
