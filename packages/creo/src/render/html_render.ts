@@ -37,6 +37,8 @@ function isCustom(domEvent: string): boolean {
   return domEvent.includes(":") || domEvent.includes("-");
 }
 
+// Props that are never attributes
+const RESERVED_PROPS = new Set(["key", "ref", "on", "exit"]);
 
 const containerState = new WeakMap<
   HTMLElement,
@@ -691,8 +693,7 @@ export class HtmlRender implements IRender<HTMLElement | Text> {
     if (props == null) return;
     for (const key in props) {
       const value = props[key];
-      if (key === "key" || key === "ref" || key === "on" || value == null)
-        continue;
+      if (RESERVED_PROPS.has(key) || value == null) continue;
       this.setAttribute(element, key, value);
     }
     const on = props.on as Maybe<Record<string, Function>>;
@@ -711,7 +712,7 @@ export class HtmlRender implements IRender<HTMLElement | Text> {
   ) {
     if (prev) {
       for (const key in prev) {
-        if (key === "key" || key === "ref" || key === "on") continue;
+        if (RESERVED_PROPS.has(key)) continue;
         if (next == null || !(key in next) || next[key] == null) {
           this.removeAttribute(element, key);
         }
@@ -721,8 +722,7 @@ export class HtmlRender implements IRender<HTMLElement | Text> {
     if (next) {
       for (const key in next) {
         const value = next[key];
-        if (key === "key" || key === "ref" || key === "on" || value == null)
-          continue;
+        if (RESERVED_PROPS.has(key) || value == null) continue;
         // DOM properties are re-asserted: user input can drift them from prevProps
         if (prev && prev[key] === value && !DOM_PROPERTIES.has(key)) continue;
         this.setAttribute(element, key, value);
@@ -878,8 +878,27 @@ export class HtmlRender implements IRender<HTMLElement | Text> {
       delete (ref.element as any)[store];
     }
     // Before removal so the callback can still read layout
-    const prevProps = ref.prevProps as Maybe<{ ref?: Ref<Element> }>;
+    const prevProps = ref.prevProps as Maybe<{
+      ref?: Ref<Element>;
+      exit?: (el: Element, done: () => void) => void;
+    }>;
     if (prevProps) applyRef(prevProps.ref, null);
-    ref.element.parentNode?.removeChild(ref.element);
+    const el = ref.element;
+    const exit = prevProps?.exit;
+    // nodeType, not instanceof: no DOM globals are assumed
+    if (typeof exit === "function" && el.nodeType === 1 && el.parentNode) {
+      const elem = el as Element;
+      // It stays where it is until its exit is done; nothing in it can be
+      // pressed or focused meanwhile. Later views are placed around it.
+      elem.setAttribute("inert", "");
+      let gone = false;
+      exit(elem, () => {
+        if (gone) return;
+        gone = true;
+        elem.parentNode?.removeChild(elem);
+      });
+      return;
+    }
+    el.parentNode?.removeChild(el);
   }
 }

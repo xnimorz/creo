@@ -240,6 +240,11 @@ export type HtmlAttrs = {
   popover?: string;
   /** DOM element after mount, `null` after unmount. */
   ref?: Ref<Element>;
+  /**
+   * Called when the element is removed: it stays where it is, inert, until
+   * `done()` — to animate out. Not called when an ancestor element is removed.
+   */
+  exit?: (el: Element, done: () => void) => void;
   [attr: string]: unknown;
 };
 

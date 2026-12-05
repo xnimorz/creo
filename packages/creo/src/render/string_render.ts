@@ -76,7 +76,7 @@ export class HtmlStringRender implements IRender<string> {
     for (const key in props) {
       const value = props[key];
       if (key === "key" || value == null) continue;
-      if (key === "on" || key === "ref") continue;
+      if (key === "on" || key === "ref" || key === "exit") continue;
       if (DOM_PROPERTIES.has(key)) continue;
 
       if (key === "style") {
