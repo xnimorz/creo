@@ -35,6 +35,45 @@ const containerState = new WeakMap<
   }
 >();
 
+// A press whose pointerdown was cancelled keeps the focus where it is: in
+// Chromium the cancel also drops the press's compatibility mouse events, and
+// with them the focus moving. WebKit (Safari, every browser on iOS) fires the
+// press's mousedown all the same, and its default moves the focus — so a list
+// under a field, pressed with `pointerDown: preventDefault`, blurred the field.
+// While any pointerdown is delegated, that mousedown is cancelled too. Each
+// press starts afresh in the capture phase; whether it was cancelled is read
+// after the delegated handlers, which were added to the container first.
+const pressGuards = new WeakMap<HTMLElement, () => void>();
+
+function guardPresses(container: HTMLElement): void {
+  if (pressGuards.has(container)) return;
+  let held = false;
+  const start = () => (held = false);
+  const read = (e: Event) => (held = e.defaultPrevented);
+  const down = (e: Event) => {
+    if (!held) return;
+    held = false;
+    e.preventDefault();
+  };
+  container.addEventListener("pointerdown", start, true);
+  container.addEventListener("pointerdown", read);
+  container.addEventListener("mousedown", down, true);
+  container.addEventListener("pointercancel", start, true);
+  container.addEventListener("click", start, true);
+  pressGuards.set(container, () => {
+    container.removeEventListener("pointerdown", start, true);
+    container.removeEventListener("pointerdown", read);
+    container.removeEventListener("mousedown", down, true);
+    container.removeEventListener("pointercancel", start, true);
+    container.removeEventListener("click", start, true);
+  });
+}
+
+function unguardPresses(container: HTMLElement): void {
+  pressGuards.get(container)?.();
+  pressGuards.delete(container);
+}
+
 function getState(container: HTMLElement) {
   let state = containerState.get(container);
   if (!state) {
@@ -117,6 +156,7 @@ function ensureDelegated(container: HTMLElement, domEvent: string): void {
       state.handler,
       listenerOptions(domEvent),
     );
+    if (domEvent === "pointerdown") guardPresses(container);
   }
   state.counts.set(domEvent, count + 1);
 }
@@ -131,6 +171,7 @@ function removeDelegated(container: HTMLElement, domEvent: string): void {
       state.handler,
       listenerOptions(domEvent),
     );
+    if (domEvent === "pointerdown") unguardPresses(container);
   } else {
     state.counts.set(domEvent, count - 1);
   }

@@ -338,16 +338,18 @@ const NoContextMenu = view((ctx) => ({
 
 A list under a text field — suggestions, a command menu — must not take the
 focus when an item is pressed, or the field blurs and the list may close before
-the click. Cancel the press's `pointerDown` **and** its `mouseDown`: Chromium
-skips the mouse event once the pointer event is cancelled, but WebKit (Safari,
-every browser on iOS) still sends it, and its default moves the focus.
+the click. Cancel the press's `pointerDown`:
 
 ```ts
 const hold = (e: PointerEventData) => e.preventDefault();
-const keepFocus = { pointerDown: hold, mouseDown: hold };
 
-div({ class: "item", on: { ...keepFocus, click: () => pick(item) } }, item.label);
+div({ class: "item", on: { pointerDown: hold, click: () => pick(item) } }, item.label);
 ```
+
+Chromium then skips the press's mouse events, and their focus change. WebKit
+(Safari, every browser on iOS) still fires the press's `mousedown`; Creo cancels
+that one too while any `pointerDown` handler is mounted, so the field keeps the
+focus everywhere. The `click` still arrives.
 
 ## Stable `on` objects (optional optimization)
 
