@@ -148,6 +148,7 @@ const POINTER_EVENTS = new Set([
   "pointerover",
   "pointerout",
   "contextmenu",
+  "mousedown",
 ]);
 
 const DRAG_EVENTS = new Set([

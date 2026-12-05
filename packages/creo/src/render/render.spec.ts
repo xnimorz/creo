@@ -2557,6 +2557,52 @@ describe("Drag/swipe API surface", () => {
     expect(received.nativeEvent).toBe(evt);
   });
 
+  it("binds mouseDown with a PointerEventData whose preventDefault cancels the mousedown", () => {
+    let received: any = null;
+    const App = view<void>(() => ({
+      render() {
+        div({
+          class: "item",
+          on: {
+            mouseDown: (e) => {
+              received = e;
+              e.preventDefault();
+            },
+          },
+        });
+      },
+    }));
+
+    const c = document.createElement("div");
+    const r = new HtmlRender(c);
+    const e = new Engine(r);
+    orchestrator.setCurrentEngine(e);
+    e.createRoot(() => { App(); }, {});
+    e.render();
+
+    const item = c.querySelector(".item")! as HTMLElement;
+    const evt = new (win as Wildcard).MouseEvent("mousedown", {
+      bubbles: true,
+      cancelable: true,
+      button: 0,
+      buttons: 1,
+      clientX: 10,
+      clientY: 20,
+    });
+    item.dispatchEvent(evt);
+
+    expect(received).not.toBeNull();
+    expect(received.x).toBe(10);
+    expect(received.y).toBe(20);
+    expect(received.button).toBe(0);
+    // A mouse event has no pointer: no id to capture.
+    expect(received.pointerId).toBe(-1);
+    expect(received.pointerType).toBe("");
+    expect(received.currentTarget).toBe(item);
+    expect(received.nativeEvent).toBe(evt);
+    expect(evt.defaultPrevented).toBe(true);
+  });
+
   it("e.capture() calls setPointerCapture on currentTarget with the pointerId", () => {
     const captured: number[] = [];
     const App = view<void>(() => ({

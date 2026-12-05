@@ -111,6 +111,10 @@ export type ContainerEvents = {
   click: (e: PointerEventData) => void;
   dblclick: (e: PointerEventData) => void;
   pointerDown: (e: PointerEventData) => void;
+  // The press's compatibility mouse event. WebKit fires it even after a
+  // cancelled pointerdown (Chromium does not), and its default moves the
+  // focus: cancel both to keep the focus where it is.
+  mouseDown: (e: PointerEventData) => void;
   pointerUp: (e: PointerEventData) => void;
   pointerMove: (e: PointerEventData) => void;
   pointerCancel: (e: PointerEventData) => void;

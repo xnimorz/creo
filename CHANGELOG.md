@@ -1,3 +1,7 @@
+# Unreleased
+
+1. Add `mouseDown` to the `on` map (`PointerEventData`). WebKit fires a press's compatibility `mousedown` even after its `pointerdown` was cancelled, and that moves the focus — so `pointerDown: preventDefault` alone does not keep a text field focused on iOS. Cancel both (Events → "Keeping the focus on a press").
+
 # 0.2.9
 
 1. Fix a view freezing forever when it was re-marked dirty mid-pass — the render loop's trailing `clear()` dropped the re-queued entry while `F_DIRTY` stayed set, so every later `markDirty` early-returned and only a remount revived the view. Views are now removed from the queue as they're processed, so a re-add lands where the live iterator still reaches it.
