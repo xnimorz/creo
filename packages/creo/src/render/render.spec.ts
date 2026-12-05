@@ -3653,3 +3653,63 @@ describe("Capture handlers", () => {
     expect(press(c.querySelector(".list")!)).toBe(false);
   });
 });
+
+// ---------------------------------------------------------------------------
+// Custom events
+// ---------------------------------------------------------------------------
+
+describe("Custom events", () => {
+  function mount(app: () => void) {
+    const c = document.createElement("div");
+    const eng = new Engine(new HtmlRender(c), () => {});
+    orchestrator.setCurrentEngine(eng);
+    eng.createRoot(app, {});
+    eng.render();
+    return c;
+  }
+  const CustomEvent = (win as Wildcard).CustomEvent;
+
+  it("are bound by their exact name and reach their target even when they don't bubble", () => {
+    const got: unknown[] = [];
+    const c = mount(() => div({ class: "table", on: { "table:enterRow": (e) => got.push(e.detail) } }));
+    const table = c.querySelector(".table")!;
+    table.dispatchEvent(new CustomEvent("table:enterRow", { detail: "row-1" }));
+    table.dispatchEvent(new CustomEvent("table:enterrow", { detail: "lowercased" }));
+    expect(got).toEqual(["row-1"]);
+  });
+
+  it("reach the ancestors' handlers only when they bubble", () => {
+    const got: string[] = [];
+    const c = mount(() =>
+      div({ class: "outer", on: { "emoji-click": (e) => got.push(`outer:${(e.detail as any).unicode}`) } }, () => {
+        div({ class: "picker", on: { "emoji-click": (e) => got.push(`picker:${(e.detail as any).unicode}`) } }, () => span({ class: "face" }, "x"));
+      }),
+    );
+    const face = c.querySelector(".face")!;
+    face.dispatchEvent(new CustomEvent("emoji-click", { detail: { unicode: "a" }, bubbles: true }));
+    face.dispatchEvent(new CustomEvent("emoji-click", { detail: { unicode: "b" } }));
+    c.querySelector(".picker")!.dispatchEvent(new CustomEvent("emoji-click", { detail: { unicode: "c" } }));
+    expect(got).toEqual(["picker:a", "outer:a", "picker:c"]);
+  });
+
+  it("give target, currentTarget and the native event", () => {
+    let got: any = null;
+    const c = mount(() => div({ class: "host", on: { "app:ping": (e) => (got = e) } }, () => span({ class: "in" })));
+    const ev = new CustomEvent("app:ping", { bubbles: true });
+    const inner = c.querySelector(".in")!;
+    inner.dispatchEvent(ev);
+    expect(got.target).toBe(inner);
+    expect(got.currentTarget).toBe(c.querySelector(".host"));
+    expect(got.nativeEvent).toBe(ev);
+    expect(got.detail).toBeNull();
+  });
+
+  it("take a name ending in Capture as written, with no capture form", () => {
+    const got: string[] = [];
+    const c = mount(() => div({ class: "host", on: { "app:screenCapture": () => got.push("screenCapture") } }));
+    const host = c.querySelector(".host")!;
+    host.dispatchEvent(new CustomEvent("app:screen"));
+    host.dispatchEvent(new CustomEvent("app:screenCapture"));
+    expect(got).toEqual(["screenCapture"]);
+  });
+});

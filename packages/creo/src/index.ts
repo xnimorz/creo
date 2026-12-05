@@ -183,6 +183,8 @@ export type {
   FormSubmitEvents,
   MediaEvents,
   DisclosureEvents,
+  CustomEvents,
+  CustomEventData,
   HtmlAttrs,
   WithCapture,
 } from "@/public/primitives/primitives";

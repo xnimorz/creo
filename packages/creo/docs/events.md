@@ -70,6 +70,30 @@ Event handlers live under a single `on` key. Event names are the camelCase form 
 | `scroll` | Scrolled (passive) | `ScrollEventData` |
 | `load` / `error` | Resource loaded or failed | `LoadEventData` / `ErrorEventData` |
 | `play` / `pause` / `ended` / `timeUpdate` / `volumeChange` / `loadedMetadata` / `loadedData` / `canPlay` / `canPlayThrough` / `durationChange` / `rateChange` / `seeking` / `seeked` / `stalled` / `waiting` | Media playback (on `<audio>` / `<video>`) | `MediaEventData` |
+| any name with a `:` or a `-` | A custom event (`CustomEvent`, a web component's event) | `CustomEventData` |
+
+### Custom events
+
+A key with a `:` or a `-` — `"app:select"`, `"emoji-click"` — is a custom
+event. It is bound by its exact name (case kept: `"row:enterCell"` is not
+lowercased, as DOM event keys are), and its handler runs whether or not the
+event bubbles: one dispatched with `bubbles: false` reaches the handler on its
+target; one that bubbles reaches its ancestors' handlers too.
+
+```ts
+div({
+  class: "table",
+  on: {
+    "table:enterRow": (e: CustomEventData) => enterRow(e.detail as string),
+  },
+});
+
+// elsewhere
+tableEl.dispatchEvent(new CustomEvent("table:enterRow", { detail: rowId }));
+```
+
+`CustomEventData` carries `detail`, `target`, `currentTarget` and `nativeEvent`.
+A custom event has no `Capture` form: its name is taken as written.
 
 ### Capture phase
 
